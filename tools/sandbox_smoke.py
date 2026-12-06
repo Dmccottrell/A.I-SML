@@ -65,7 +65,8 @@ def main():
     bad = 0
     for name, (files, command, expect) in LANGUAGES.items():
         d = tempfile.mkdtemp(prefix="smoke_")
-        os.chmod(d, 0o777)                                  # the container runs as this user; the folder must be writable from inside
+        # The container runs as another user id, so this fresh private temporary folder must be writable from inside; it is deleted afterwards.
+        os.chmod(d, 0o777)  # nosec B103
         for rel, text in files.items():
             with open(os.path.join(d, rel), "w", encoding="utf-8", newline="\n") as f:
                 f.write(text)
@@ -76,7 +77,7 @@ def main():
         print(f"{'ok  ' if good else 'FAIL'} {name:13} {time.time() - t:5.1f}s  {command}" + ("" if good else "\n       " + short(out).replace("\n", "\n       ")))
         shutil.rmtree(d, ignore_errors=True)
     d = tempfile.mkdtemp(prefix="smoke_app_")
-    os.chmod(d, 0o777)
+    os.chmod(d, 0o777)  # nosec B103
     with open(os.path.join(d, "app.py"), "w") as f:
         f.write(FLASK_APP)
     apps = code_servers.AppServers()

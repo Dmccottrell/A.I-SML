@@ -1,0 +1,31 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>EmptyElseBlock:ApiClient.kt$ApiClient$if (private) put("private", true)</ID>
+    <ID>EmptyElseBlock:CodeScreen.kt$if (!vm.inSession) vm.newSession()</ID>
+    <ID>EmptyElseBlock:CodeScreen.kt$if (name.isNotBlank()) vm.newSessionIn(name)</ID>
+    <ID>EmptyElseBlock:PictureText.kt$PictureText$if (c.isActive) c.resume(null)</ID>
+    <ID>EmptyElseBlock:PictureText.kt$PictureText$if (c.isActive) c.resume(r.text.trim().ifEmpty { null })</ID>
+    <ID>EmptyFunctionBlock:AssistScreens.kt$&lt;no name provided&gt;${}</ID>
+    <ID>EmptyFunctionBlock:EmvryxRecognition.kt$EmvryxRecognition.&lt;no name provided&gt;${}</ID>
+    <ID>EmptyFunctionBlock:Voice.kt$Voice.&lt;no name provided&gt;${}</ID>
+    <ID>SwallowedException:AppViewModel.kt$AppViewModel$e: OfflineException</ID>
+    <ID>SwallowedException:Asker.kt$Asker$e: OfflineException</ID>
+    <ID>SwallowedException:Llama.kt$Llama$e: Throwable</ID>
+    <ID>SwallowedException:PhoneActions.kt$PhoneActions$e: ActivityNotFoundException</ID>
+    <ID>SwallowedException:PhoneActions.kt$PhoneActions$e: SecurityException</ID>
+    <ID>SwallowedException:SessionStore.kt$SessionStore.Companion$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:AdminScreen.kt$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:AppViewModel.kt$AppViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:AppViewModel.kt$AppViewModel$x: Exception</ID>
+    <ID>TooGenericExceptionCaught:Asker.kt$Asker$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:AssistScreens.kt$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:CodeViewModel.kt$CodeViewModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:Llama.kt$Llama$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:NativeScreens.kt$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:PhoneModel.kt$PhoneModel$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:PhoneVision.kt$PhoneVision$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SessionStore.kt$SessionStore.Companion$e: Exception</ID>
+  </CurrentIssues>
+</SmellBaseline>

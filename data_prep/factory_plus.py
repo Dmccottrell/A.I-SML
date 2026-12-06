@@ -255,7 +255,7 @@ def decontaminate(questions, tests, n=NGRAM):
 def minhash(text, k=64):
     w = [x for x in words(text) if len(x) > 2]
     shingles = {" ".join(w[i:i + 2]) for i in range(max(1, len(w) - 1))} or {""}
-    return [min(int(hashlib.md5(f"{i}|{s}".encode()).hexdigest()[:12], 16) for s in shingles) for i in range(k)]
+    return [min(int(hashlib.md5(f"{i}|{s}".encode(), usedforsecurity=False).hexdigest()[:12], 16) for s in shingles) for i in range(k)]
 
 
 def near_dupes(questions, threshold=0.6, k=64, bands=16):

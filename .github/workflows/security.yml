@@ -1,0 +1,147 @@
+# security: the code checkers for every language in the project, on every pull request to main and every push to main.
+#
+#   python (Bandit: code mistakes; pip-audit: known-vulnerable packages)
+#   web (ESLint with its security plugin, on the website's own scripts)
+#   kotlin (detekt, on the Android app; findings that existed when it was set up are in .github/security/detekt-baseline.xml)
+#   mobile (tools/mobile_security_check.py: Android release settings, WebView and certificate mistakes, keys in the code; Swift too once ios/ is here)
+#   -->  security: result  (the one check to make required in the branch rules, so nothing that fails here can be merged)
+#
+# What fails the build: a HIGH-severity Bandit finding, any package with a known vulnerability, an ESLint "error" rule, a NEW detekt finding,
+# or a HIGH mobile finding. Warnings are shown in the log but do not block.
+# Secrets in the code are already checked by TruffleHog in supreme-ci-gate.yml, so they are not checked twice here.
+#
+# Rules this file keeps, like the gate (tests/test_workflows.py checks them): actions pinned to a full commit with the version in a comment,
+# read-only permissions, no secrets, a time limit on every job, nothing from outside put into a command, the checkout token not left on disk.
+# Every tool is pinned to an exact version, and the detekt download is checked against its SHA-256 before it is run.
+name: security
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: security-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+env:
+  BANDIT_VERSION: "1.9.4"
+  PIP_AUDIT_VERSION: "2.10.1"
+  ESLINT_VERSION: "10.16.0"
+  ESLINT_SECURITY_VERSION: "4.2.1"
+  DETEKT_VERSION: "1.23.8"
+  DETEKT_SHA256: "2ce2ff952e150baf28a29cda70a363b0340b3e81a55f43e51ec5edffc3d066c1"
+
+jobs:
+  python:
+    name: "security: python"
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.11"
+      - name: Install the checkers
+        run: python -m pip install --disable-pip-version-check "bandit==${BANDIT_VERSION}" "pip-audit==${PIP_AUDIT_VERSION}"
+      # Bandit reads the code for known mistakes. -lll: only HIGH severity fails; -ii: at least medium confidence. Tests and the Android build are left out.
+      - name: Bandit (high severity fails)
+        run: bandit -r . -x ./tests,./android,./.git -lll -ii
+      # The full report, medium and low too, for reading (never fails).
+      - name: Bandit (everything, for the log)
+        if: always()
+        run: bandit -r . -x ./tests,./android,./.git -ll -ii --exit-zero
+      # pip-audit looks every package up in the Python Packaging Advisory and OSV databases; any known vulnerability fails.
+      - name: pip-audit (known-vulnerable packages fail)
+        run: pip-audit -r requirements.txt --progress-spinner off
+
+  web:
+    name: "security: web"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # The tools go in a folder outside the repository (the project has no npm packages of its own); --ignore-scripts: no install script runs.
+      - name: Install ESLint and its security plugin
+        run: |
+          mkdir -p "$RUNNER_TEMP/eslint"
+          cd "$RUNNER_TEMP/eslint"
+          npm init -y > /dev/null
+          npm install --ignore-scripts --no-audit --no-fund "eslint@${ESLINT_VERSION}" "eslint-plugin-security@${ESLINT_SECURITY_VERSION}"
+          cp "$GITHUB_WORKSPACE/.github/security/eslint.config.mjs" .
+      - name: ESLint (errors fail)
+        run: '"$RUNNER_TEMP/eslint/node_modules/.bin/eslint" -c "$RUNNER_TEMP/eslint/eslint.config.mjs" "web/**/*.js"'
+
+  kotlin:
+    name: "security: kotlin"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Download detekt and check it is the expected file
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/detekt.jar" "https://github.com/detekt/detekt/releases/download/v${DETEKT_VERSION}/detekt-cli-${DETEKT_VERSION}-all.jar"
+          echo "${DETEKT_SHA256}  $RUNNER_TEMP/detekt.jar" | sha256sum --check --strict
+      - name: detekt (a new finding fails)
+        run: >
+          java -jar "$RUNNER_TEMP/detekt.jar" --input android/app/src/main/java
+          --config .github/security/detekt.yml --build-upon-default-config --baseline .github/security/detekt-baseline.xml
+
+  mobile:
+    name: "security: mobile"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.11"
+      # Android (Kotlin and its settings files) and, once the iPhone app is merged, Swift and Info.plist. A HIGH finding fails.
+      - name: Mobile security check
+        run: python tools/mobile_security_check.py
+      # Placeholder for a deeper scan of the built apps (for example MobSF on the .apk and the .ipa). It needs the built files and a
+      # macOS runner for the iPhone app, so it is a separate step to add once the iPhone build is in CI; nothing runs here yet.
+      - name: Deeper mobile scan (not set up yet)
+        run: echo "A binary scan of the .apk / .ipa (MobSF) is not set up yet; see docs/DEVSECOPS.md."
+
+  result:
+    name: "security: result"
+    if: always()
+    needs: [python, web, kotlin, mobile]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      # Passes only when every checker passed; make THIS check required in the branch rules.
+      - name: Every checker passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for r in $RESULTS; do
+            if [ "$r" != "success" ]; then echo "A security checker did not pass."; exit 1; fi
+          done

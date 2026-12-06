@@ -3,6 +3,7 @@ every go command failed, Java could not start under the memory limit, a program 
 execute", and a program the model compiled was refused without saying where it can run."""
 import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir)); import emvryx_paths  # noqa: E402,F401
 import shutil
+import sys
 import tempfile
 import unittest
 
@@ -32,6 +33,21 @@ class Languages(unittest.TestCase):
             r = box.run("java Main")
             self.assertTrue(r.startswith("exit code 0"), r)
             self.assertIn("hi", r)
+
+    @unittest.skipUnless(shutil.which("java") and shutil.which("javac") and sys.platform.startswith("linux"), "needs Java on Linux")
+    def test_java_has_room_to_spare_under_the_memory_limit(self):
+        # javac used to need between 1.8 and 2 GB of the 2 GB limit (one 64 MB malloc arena per busy thread, plus the parallel GC), so a busy
+        # machine sometimes tipped it over ("insufficient memory for the Java Runtime Environment"). It must now fit in 1.5 GB.
+        saved = harness.SANDBOX_MEMORY
+        harness.SANDBOX_MEMORY = 1536 * 1024**2
+        try:
+            with box_with("Main.java", 'public class Main { public static void main(String[] a) { System.out.println("hi"); } }\n') as box:
+                compiled = box.run("javac Main.java")
+                self.assertTrue(compiled.startswith("exit code 0"), compiled)
+                r = box.run("java Main")
+                self.assertTrue(r.startswith("exit code 0") and "hi" in r, r)
+        finally:
+            harness.SANDBOX_MEMORY = saved
 
     def test_a_program_that_is_not_installed_is_said_plainly(self):
         saved = shutil.which

@@ -101,7 +101,8 @@ def run_case(case, generate, make_prefix, max_turns=MAX_TURNS):
     # A fresh temporary folder for this run; `prefix` is the docker command start that makes every command run inside the sealed container.
     d = tempfile.mkdtemp(prefix="codetest_")
     prefix = make_prefix(d) if make_prefix else None
-    os.chmod(d, 0o777)                                    # the container runs as this user: the folder must be writable from inside
+    # The sealed container runs as another user id, so this fresh private temporary folder must be writable from inside; it is deleted after the run.
+    os.chmod(d, 0o777)  # nosec B103
     # Remember when we began so we can report how many seconds it took.
     started = time.time()
     try:

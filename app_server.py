@@ -33,6 +33,7 @@ import sqlite3
 import os
 import re
 import secrets
+import socket
 import socketserver
 import sys
 import shutil
@@ -133,6 +134,7 @@ class AppState(StateAccounts, StateSettings, StateApps, StatePC, StateCode, Stat
         self.clock, self.pace = clock, pace
         self.verbose = False                                   # print timings (set by the command line)
         self.libraries = {}                                    # person -> documents.Library (files they added)
+        self.decks = {}                                        # person -> study_cards.Decks (their flashcards)
         self.saved = {}                                        # person -> saved_notes.SavedNotes (approved notes, usable offline)
         self.memories = {}                                     # person -> user_memory.Memory (facts about them, shared by every model)
         self.previews = code_preview.Previews()               # short-lived tokens for the live preview of a project
@@ -369,7 +371,7 @@ class Handler(RoutesGet, RoutesPost, RoutesCode, RoutesAccount, RoutesAdmin, Rou
     # _json: read the request body as JSON, refusing bodies over the size limit for that address (uploads may be bigger).
     def _json(self):
         n = int(self.headers.get("Content-Length") or 0)
-        limit = {"/api/code/import": MAX_UPLOAD, "/api/documents": MAX_DOC_BODY}.get(self.path.split("?")[0], MAX_BODY)
+        limit = {"/api/code/import": MAX_UPLOAD, "/api/documents": MAX_DOC_BODY, "/api/chats/import": MAX_UPLOAD}.get(self.path.split("?")[0], MAX_BODY)
         if n > limit:
             raise ValueError("too big")
         raw = self.rfile.read(n) if n else b""
@@ -623,6 +625,15 @@ class Handler(RoutesGet, RoutesPost, RoutesCode, RoutesAccount, RoutesAdmin, Rou
 class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+
+    def server_bind(self):
+        """Take the port. On Windows, SO_REUSEADDR (which allow_reuse_address sets) would let ANOTHER program bind the same port while Emvryx
+        uses it and receive its connections, so there the port is claimed with SO_EXCLUSIVEADDRUSE instead (tests/test_server_port.py).
+        Elsewhere SO_REUSEADDR only lets the server restart at once on a port that is still closing, so it stays."""
+        if os.name == "nt":
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            self.allow_reuse_address = False                    # the base class would otherwise add SO_REUSEADDR
+        super().server_bind()
 
 
 def load_keys_file(path, environ=None):

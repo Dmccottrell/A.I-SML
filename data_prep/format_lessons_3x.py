@@ -60,7 +60,7 @@ def kind_of(row):
 
 
 def _fingerprint(row):
-    return hashlib.sha1(json.dumps(messages_of(row), sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+    return hashlib.sha1(json.dumps(messages_of(row), sort_keys=True, ensure_ascii=False).encode("utf-8"), usedforsecurity=False).hexdigest()
 
 
 def select(rows, keep=1.0, strict=False, seed=1337):

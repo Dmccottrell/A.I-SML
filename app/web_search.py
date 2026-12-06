@@ -51,9 +51,11 @@ import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(
 # re = regular expressions (a regex is a text pattern); urllib = makes web requests; datetime = dates; HTMLParser = walks through a web page's tags.
 import argparse
 import html
+import ipaddress
 import json
 import os
 import re
+import socket
 import threading
 import time
 import urllib.parse
@@ -416,10 +418,48 @@ PAGE_BUDGET = 8        # seconds in all for opening the result pages (they are o
 PAGE_BYTES = 800_000   # a page is read up to this size (the best passage is near the top; reading 2 MB only costs time)
 
 
+# ------------------------------------------------------------------ only public pages are read
+# A search result is an address somebody else chose. It (or a page it redirects to) could point at this computer, the home network or a cloud
+# machine's own secrets address, or be a file:// address; reading it would hand that text to the model and into the answer (this kind of
+# attack is called SSRF: server-side request forgery). So result pages go through public_page_url first, and every redirect is checked too.
+def public_page_url(url, resolver=socket.getaddrinfo):
+    """The address, if it is an ordinary public web page: http or https, no name and password in it, and a host whose every address is a
+    public one. Anything else raises ValueError. `resolver` looks a name up (a parameter so the tests can use a stand-in)."""
+    url = str(url or "").strip()
+    p = urllib.parse.urlparse(url)
+    if p.scheme not in ("http", "https") or not p.hostname or p.username or p.password:
+        raise ValueError("not a public web page")
+    try:
+        infos = resolver(p.hostname, None)
+        # is_global: a normal internet address (not 127.x, 10.x, 192.168.x, 169.254.x, ::1 and so on). split('%') drops an IPv6 zone.
+        ok = bool(infos) and all(ipaddress.ip_address(i[4][0].split("%")[0]).is_global for i in infos)
+    except (OSError, ValueError):
+        ok = False
+    if not ok:
+        raise ValueError("not a public web page")
+    return url
+
+
+class _PublicRedirects(urllib.request.HTTPRedirectHandler):
+    """Checks where a page sends us on to, so a public page cannot bounce the server onto an inside address."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        public_page_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def get_public_page(url, limit=PAGE_BYTES, timeout=None):
+    """Download a page somebody else's address points to, as text: only when it is a public page (see public_page_url), redirects included."""
+    req = urllib.request.Request(public_page_url(url), headers={"User-Agent": USER_AGENT})
+    opener = urllib.request.build_opener(_PublicRedirects())             # the address was checked first, so no file:// or ftp:// is ever opened
+    with opener.open(req, timeout=timeout or TIMEOUT) as r:
+        charset = r.headers.get_content_charset() or "utf-8"
+        return r.read(limit).decode(charset, "replace")
+
+
 def read_pages(results, question, fetch_page=None, budget=PAGE_BUDGET):
     """Open each result's page and keep its best-matching passage (better than a short snippet). The pages are opened at the same time, so one slow site no longer
     holds up the others; after `budget` seconds the pages still loading are given up on and keep their snippet."""
-    fetch_page = fetch_page or (lambda url: get(url, limit=PAGE_BYTES, timeout=budget))
+    fetch_page = fetch_page or (lambda url: get_public_page(url, limit=PAGE_BYTES, timeout=budget))
     pages = run_together([(lambda u=r["url"]: page_text(fetch_page(u))) for r in results], budget)
     for r, text in zip(results, pages):
         # Only use the page if it gave at least 40 words; otherwise the short search snippet stays (a page that failed or was too slow gave None).
