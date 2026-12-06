@@ -140,6 +140,7 @@ FIXES = [
     {"id": "vx_old_list", "product": "vryxcode", "text": "The sessions list no longer shows an older list for a moment."},
     {"id": "vx_stop_clears", "product": "vryxcode", "text": "After you press Stop in VryxCode, the next session no longer says \u201cStopping\u201d with a Stop button that does nothing."},
     {"id": "long_line_freeze", "product": None, "text": "An answer or a pasted text with one very long line of spaces no longer freezes the page or the Android app for seconds."},
+    {"id": "vx_java_room", "product": "vryxcode", "text": "Java programs in VryxCode no longer fail now and then with \u201cinsufficient memory for the Java Runtime Environment\u201d on a busy computer: they now start with plenty of room."},
 ]
 # A set of every fix id, so the tests (and callers) can check quickly that an id exists.
 FIX_IDS = {f["id"] for f in FIXES}
