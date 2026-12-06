@@ -722,10 +722,11 @@ class Sandbox:
 
     def _host(self, argv, shell=False):
         """A download on the Emvryx server itself (the registry only, with arguments checked above)."""
-        # On Windows npm is a .cmd file that needs the shell, so then the word list is joined into one command string.
+        # On Windows npm is a .cmd file that needs the shell, so then the word list is joined into one command string. That is safe because every
+        # word passed NPM_NAME first (no & | < > or spaces); the shell is never used anywhere else.
         try:
             r = subprocess.run(argv if not shell else subprocess.list2cmdline(argv), cwd=self.root, capture_output=True, text=True, encoding="utf-8",
-                               errors="replace", timeout=300, stdin=subprocess.DEVNULL, shell=shell)
+                               errors="replace", timeout=300, stdin=subprocess.DEVNULL, shell=shell)  # nosec B602
         except subprocess.TimeoutExpired:
             raise ToolError("the download took longer than 5 minutes and was stopped")
         except OSError as e:

@@ -52,7 +52,7 @@ def shell_version():
     # Imported here, only when this function runs.
     import hashlib
     # A hash is a short fingerprint of data; if any input changes, the fingerprint changes. (SHA-1 is fine here: it is only a change detector, not security.)
-    h = hashlib.sha1()
+    h = hashlib.sha1(usedforsecurity=False)
     # Go through every file of the app shell (leading slash removed so the names are paths inside web/).
     for p in ["index.html", "sw.js"] + [x.lstrip("/") for x in shell_files() if x != "/"]:
         try:

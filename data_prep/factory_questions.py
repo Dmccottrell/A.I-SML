@@ -51,7 +51,7 @@ AREAS = {
 
 
 def qid(text):
-    return hashlib.sha1(" ".join(str(text).lower().split()).encode("utf-8")).hexdigest()[:16]
+    return hashlib.sha1(" ".join(str(text).lower().split()).encode("utf-8"), usedforsecurity=False).hexdigest()[:16]
 
 
 def norm(text):

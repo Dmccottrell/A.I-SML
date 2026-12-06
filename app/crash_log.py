@@ -71,7 +71,7 @@ def read(path):
         kind = error.split(":", 1)[0]
         where = f"{frame[0]}:{frame[1]} in {frame[2]}" if frame else "unknown place"
         # Same kind of error at the same place = same crash. A short fingerprint of that pair is used as its id (not for security).
-        key = hashlib.sha1(f"{kind}|{where}".encode()).hexdigest()[:12]
+        key = hashlib.sha1(f"{kind}|{where}".encode(), usedforsecurity=False).hexdigest()[:12]
         # The traceback text (with the request line if there was one), keeping only the last MAX_TEXT characters.
         text = "\n".join(([lines[i - 1]] if m else []) + lines[i:j + 1])[-MAX_TEXT:]
         # First time this crash is seen: create its record. Seen before: take it out of `order`, to re-add it at the end (newest).

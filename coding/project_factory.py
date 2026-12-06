@@ -157,7 +157,7 @@ def too_similar(prompt, others):
 
 def spec_id(spec):
     """A folder-safe name for a spec: the title in lower-case with "_" between words (max 40 chars) plus 6 hex characters of a hash of the request, so two projects with the same title do not clash."""
-    return re.sub(r"[^a-z0-9]+", "_", spec["title"].lower()).strip("_")[:40] + "_" + hashlib.sha1(spec["prompt"].encode("utf-8")).hexdigest()[:6]
+    return re.sub(r"[^a-z0-9]+", "_", spec["title"].lower()).strip("_")[:40] + "_" + hashlib.sha1(spec["prompt"].encode("utf-8"), usedforsecurity=False).hexdigest()[:6]
 
 
 def save_spec(root, spec, lang, level):

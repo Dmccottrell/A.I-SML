@@ -29,7 +29,7 @@ def read(*parts):
 
 def new_workflows():
     """The workflows written for the gate. The older ones (tests, android, windows-app, sandbox) stay until the owner switches over, and are retired then."""
-    return [w for w in WORKFLOWS if os.path.basename(w).startswith(("supreme-", "monitor-", "alert-"))]
+    return [w for w in WORKFLOWS if os.path.basename(w).startswith(("supreme-", "monitor-", "alert-", "security"))]
 
 
 def steps_of(doc):
@@ -236,6 +236,41 @@ class Alerts(unittest.TestCase):
         self.assertIn("chat.emvryx.app/api/status", text)
         self.assertIn("https://emvryx.app/", text)
         self.assertIn("priority: p1", text)
+
+@unittest.skipUnless(yaml, "needs PyYAML")
+class Security(unittest.TestCase):
+    """security.yml: a checker for every language, on pull requests and pushes to main, and one result check that fails if any checker failed."""
+    @classmethod
+    def setUpClass(cls):
+        cls.doc = load(os.path.join(ROOT, ".github", "workflows", "security.yml"))
+        cls.text = read(".github", "workflows", "security.yml")
+
+    def test_it_runs_on_pull_requests_and_pushes_to_main(self):
+        on = self.doc[True] if True in self.doc else self.doc["on"]                  # YAML reads the key "on" as True
+        self.assertEqual(on["pull_request"]["branches"], ["main"])
+        self.assertEqual(on["push"]["branches"], ["main"])
+
+    def test_every_language_has_its_checker(self):
+        for tool in ("bandit -r . -x ./tests,./android,./.git -lll -ii", "pip-audit -r requirements.txt", "eslint.config.mjs", "detekt-baseline.xml",
+                     "tools/mobile_security_check.py"):
+            self.assertIn(tool, self.text)
+
+    def test_the_result_waits_for_every_checker_and_fails_if_one_did(self):
+        result = self.doc["jobs"]["result"]
+        self.assertEqual(set(result["needs"]), set(self.doc["jobs"]) - {"result"})
+        self.assertEqual(result["if"], "always()")
+        self.assertIn('if [ "$r" != "success" ]; then', result["steps"][0]["run"])
+
+    def test_the_tools_are_pinned_and_the_download_is_checked(self):
+        for name, value in self.doc["env"].items():
+            self.assertRegex(str(value), r"^[0-9a-f]{64}$|^\d+\.\d+\.\d+$", name)
+        self.assertIn("sha256sum --check --strict", self.text)
+        self.assertIn("--ignore-scripts", self.text)
+
+    def test_the_config_files_it_reads_exist(self):
+        for name in ("eslint.config.mjs", "detekt.yml", "detekt-baseline.xml"):
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, ".github", "security", name)), name)
+
 
 
 if __name__ == "__main__":
