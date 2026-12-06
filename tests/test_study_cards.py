@@ -40,6 +40,13 @@ class Parse(unittest.TestCase):
         self.assertEqual(study_cards.parse_cards("The answer is simple: plants need light.\n\n1. Step one: water it\n2. Then wait"), [])
         self.assertEqual(study_cards.parse_cards(""), [])
 
+    def test_a_long_line_of_spaces_takes_no_time(self):
+        # The table check once tried a long run of spaces every possible way: 20,000 spaces took 3 seconds of the server's time, 200,000 far longer.
+        import time
+        t = time.monotonic()
+        self.assertEqual(study_cards.parse_cards("| a | b |\n" + " " * 30_000 + "x\n" + " " * 30_000 + "-x"), [])
+        self.assertLess(time.monotonic() - t, 0.5)
+
     def test_at_most_a_hundred_cards(self):
         self.assertEqual(len(study_cards.parse_cards("\n".join(f"{i}. Term {i}: meaning {i}" for i in range(1, 140)))), study_cards.MAX_CARDS)
 

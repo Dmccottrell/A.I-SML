@@ -30,4 +30,13 @@ class StudyCardsTest {
     fun theWebsiteCallNamesTheChatAndTheMessage() {
         assertEquals("studyFromChat(12, 34)", StudyCards.practiseJs(12, 34))
     }
+
+    /** A long line of spaces must not freeze the chat (the table check once tried the spaces every possible way) */
+    @Test
+    fun aLongLineOfSpacesTakesNoTime() {
+        val t = System.nanoTime()
+        assertFalse(StudyCards.hasCards("| a | b |\n" + " ".repeat(60_000) + "x\n" + " ".repeat(60_000) + "-x"))
+        val ms = (System.nanoTime() - t) / 1_000_000
+        assertTrue("took $ms ms", ms < 1500)
+    }
 }

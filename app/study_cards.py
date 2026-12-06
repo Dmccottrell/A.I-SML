@@ -25,7 +25,8 @@ MAX_TERM, MAX_MEANING = 200, 600
 
 # "1. Term: meaning", "- Term: meaning", "**Term**: meaning", "Term - meaning" after a number. The term may be wrapped in ** or `.
 LINE = re.compile(r"^\s*(?:\d{1,3}[.)]|[-*•])\s+(?:\*\*|`)?(?P<term>[^:\n*`]{1,200}?)(?:\*\*|`)?\s*(?::|—| - )\s*(?:\*\*)?\s*(?P<meaning>\S.*)$")
-TABLE_RULE = re.compile(r"^\s*\|?\s*:?-{2,}")
+# "\s*" twice in a row (around an optional "|") made a long run of spaces be tried every possible way: seconds of server time for one line.
+TABLE_RULE = re.compile(r"^\s*(?:\|\s*)?:?-{2,}")
 
 
 def _tidy(text, limit):

@@ -167,7 +167,7 @@ async function openTeacher(side) {
 const STUDY_LINE = /^\s*(?:\d{1,3}[.)]|[-*•])\s+[^:\n]{1,200}?(?::|—| - )\s*\S/;
 function studyHasCards(text) {
   let n = 0;
-  for (const l of String(text || '').split('\n')) { if (STUDY_LINE.test(l) || (l.split('|').length > 2 && !/^\s*\|?\s*:?-{2,}/.test(l))) n++; if (n >= 4) return true; }
+  for (const l of String(text || '').split('\n')) { if (STUDY_LINE.test(l) || (l.split('|').length > 2 && !/^\s*(?:\|\s*)?:?-{2,}/.test(l))) n++; if (n >= 4) return true; }
   return n >= 3;
 }
 // studySave: save the cards in a reply as a deck and start practising it.

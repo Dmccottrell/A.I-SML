@@ -161,7 +161,7 @@ function artifactOf(text) {   // what in an answer is worth a panel: a web page,
   // A big code block becomes a Code panel.
   if (big) return {kind: 'code', title: 'Code' + (big.lang ? ' (' + big.lang + ')' : ''), text: big.code, ext: EXT[big.lang] || 'txt'};
   // A table written in Markdown becomes a Table panel.
-  if (/^\s*\|.+\|\s*$/m.test(text) && /^\s*\|?\s*:?-{3,}/m.test(text)) return {kind: 'table', title: 'Table', text, ext: 'md'};
+  if (/^\s*\|.+\|\s*$/m.test(text) && /^\s*(?:\|\s*)?:?-{3,}/m.test(text)) return {kind: 'table', title: 'Table', text, ext: 'md'};
   // A long text with headings becomes a Document panel.
   if (text.length > 1500 && /^#{1,3} /m.test(text)) return {kind: 'doc', title: (text.match(/^#{1,3} +(.+)$/m) || [, 'Document'])[1].slice(0, 60), text, ext: 'md'};
   return null;

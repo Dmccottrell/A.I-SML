@@ -9,7 +9,8 @@ object StudyCards {
     // A numbered or bulleted line, a term of up to 200 characters, then a colon, a long dash or " - ", then the meaning.
     private val line = Regex("""^\s*(?:\d{1,3}[.)]|[-*•])\s+[^:\n]{1,200}?(?::|—| - )\s*\S""")
     // The row of dashes under a table's heading: not a card.
-    private val tableRule = Regex("""^\s*\|?\s*:?-{2,}""")
+    // (one "\s*" before an optional "|" and one after it, never two in a row: that let a long run of spaces be tried every possible way)
+    private val tableRule = Regex("""^\s*(?:\|\s*)?:?-{2,}""")
 
     fun hasCards(text: String): Boolean {
         var n = 0

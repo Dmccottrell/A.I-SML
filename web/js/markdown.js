@@ -2,7 +2,10 @@
    Everything is built as page elements from the text (never as HTML), so nothing a model writes can run on the page. A half-written answer (still
    streaming) renders too: an open code block shows as a code block, a table shows once its dash line has arrived. */
 // Patterns that recognise the parts of a text: the dash line under a table header, a bullet line, a numbered line, and inline pieces (`code`, **bold**, __bold__, ~~strike~~, *italic*, _italic_, [links](address) and bare addresses).
-const MD_TABLE_RULE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+const MD_TABLE_RULE = /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$/;
+// mdIsTableRule: is this line the dash line under a table header? It is trimmed first: with "\s*" at both ends the pattern tried a long run of
+// spaces every possible way, so one line of 60,000 spaces froze the page for seconds (tests/test_markdown_js.py).
+const mdIsTableRule = (line) => line.includes('-') && MD_TABLE_RULE.test(line.trim());
 const MD_BULLET = /^(\s*)[-*+•]\s+(.*)$/;
 const MD_NUMBER = /^(\s*)(\d{1,3})[.)]\s+(.*)$/;
 const MD_INLINE = /(`+)([^`]+?)\1|\*\*([^*\n]+?)\*\*|__([^_\n]+?)__|~~([^~\n]+?)~~|(?<![\w*])\*(?!\s)([^*\n]+?)(?<!\s)\*(?!\w)|(?<![\w_])_(?!\s)([^_\n]+?)(?<!\s)_(?![\w_])|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])/g;
@@ -80,7 +83,7 @@ function mdRender(text) {
     // A line of three or more -, * or _ is a horizontal rule.
     if (/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line)) { flush(); box.append(el('hr')); i++; continue; }
     // A table: a line with | followed by the dash line.
-    if (line.includes('|') && i + 1 < lines.length && MD_TABLE_RULE.test(lines[i + 1]) && lines[i + 1].includes('-')) {
+    if (line.includes('|') && i + 1 < lines.length && mdIsTableRule(lines[i + 1])) {
       flush(); const head = mdCells(line); i += 2; const rows = [];
       while (i < lines.length && lines[i].includes('|') && lines[i].trim()) rows.push(mdCells(lines[i++]));
       box.append(el('div', {class: 'md-table'}, el('table', {}, el('thead', {}, el('tr', {}, ...head.map((c) => el('th', {}, mdInline(c))))),

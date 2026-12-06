@@ -43,7 +43,9 @@ sealed interface Block {
 
 // Matches the divider line under a table header, such as |---|:---:|. A regex is a text pattern. Reading it left to right:
 // optional spaces and a leading |, then a cell of 2 or more dashes with optional : (alignment marks), then more | cells, then an optional closing |.
-private val TABLE_RULE = Regex("^\\s*\\|?\\s*:?-{2,}:?\\s*(\\|\\s*:?-{2,}:?\\s*)*\\|?\\s*$")
+// The dash line under a table header, matched on the TRIMMED line: with "\s*" at both ends a long run of spaces was tried every possible way,
+// so one line of 60,000 spaces froze the screen for seconds (MarkdownTablesTest.aLongLineOfSpacesTakesNoTime).
+private val TABLE_RULE = Regex("^\\|?\\s*:?-{2,}:?\\s*(\\|\\s*:?-{2,}:?\\s*)*\\|?$")
 // Splits one table row such as "| a | b |" into its trimmed cell texts ["a", "b"] (drops the outer | first).
 private fun cells(line: String) = line.trim().removePrefix("|").removeSuffix("|").split('|').map { it.trim() }
 
@@ -95,7 +97,7 @@ object Markdown {
             // A fence line starts with three backticks (the mark that opens or closes a code block).
             val fence = line.trimStart().startsWith("```")
             // A table starts where a line has a | and the next line is a divider like |---|---| (checked cheaply for a '-' first, then with the regex). Not inside code.
-            if (lang == null && !fence && '|' in line && i + 1 < lines.size && '-' in lines[i + 1] && TABLE_RULE.matches(lines[i + 1])) {
+            if (lang == null && !fence && '|' in line && i + 1 < lines.size && '-' in lines[i + 1] && TABLE_RULE.matches(lines[i + 1].trim())) {
                 flushProse()
                 // Header cells come from this line; then skip the header and the divider (i += 2) and read body rows while lines still contain | and are not blank.
                 val head = cells(line)
