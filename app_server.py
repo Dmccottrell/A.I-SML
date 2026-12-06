@@ -33,6 +33,7 @@ import sqlite3
 import os
 import re
 import secrets
+import socket
 import socketserver
 import sys
 import shutil
@@ -624,6 +625,15 @@ class Handler(RoutesGet, RoutesPost, RoutesCode, RoutesAccount, RoutesAdmin, Rou
 class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+
+    def server_bind(self):
+        """Take the port. On Windows, SO_REUSEADDR (which allow_reuse_address sets) would let ANOTHER program bind the same port while Emvryx
+        uses it and receive its connections, so there the port is claimed with SO_EXCLUSIVEADDRUSE instead (tests/test_server_port.py).
+        Elsewhere SO_REUSEADDR only lets the server restart at once on a port that is still closing, so it stays."""
+        if os.name == "nt":
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            self.allow_reuse_address = False                    # the base class would otherwise add SO_REUSEADDR
+        super().server_bind()
 
 
 def load_keys_file(path, environ=None):

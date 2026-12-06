@@ -26,6 +26,7 @@ import importlib.util
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
 import threading
@@ -199,12 +200,22 @@ class _Quiet(http.server.SimpleHTTPRequestHandler):
         self.send_error(405)
 
 
+class _OwnPort(http.server.ThreadingHTTPServer):
+    """A page server that keeps its port to itself. On Windows, SO_REUSEADDR (the standard servers set it) would let another program bind the
+    same port and receive the page's requests, so there the port is claimed with SO_EXCLUSIVEADDRUSE (as app_server.Server does)."""
+    def server_bind(self):
+        if os.name == "nt":
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            self.allow_reuse_address = False
+        super().server_bind()
+
+
 def _serve(folder):
     """Start a local web server on 127.0.0.1 (this computer only) in a background thread; returns the server."""
     # partial() pre-fills the "directory" so every request is served from the project folder.
     handler = functools.partial(_Quiet, directory=folder)
     # Port 0 means "pick any free port". Read it back later from srv.server_address.
-    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    srv = _OwnPort(("127.0.0.1", 0), handler)
     # daemon=True: the thread will not keep the program alive when it ends.
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv
