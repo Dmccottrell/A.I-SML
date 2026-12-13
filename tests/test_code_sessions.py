@@ -13,6 +13,23 @@ import vryxcode
 from tests.test_app_server import Base, Client
 
 
+def app_started(page, seconds=45):
+    """Wait until the app has loaded its state. If it never does, say what the page was showing instead (a sign-in screen and its message,
+    the offline page, a toast, the address), so a rare failure on a busy test machine explains itself instead of only saying "timed out"."""
+    try:
+        return wait_for(lambda: page.evaluate("typeof S !== 'undefined' && !!S.state"), seconds)
+    except AssertionError:
+        try:
+            seen = page.evaluate("""() => ({url: location.href, ready: document.readyState, scripts: typeof S !== 'undefined',
+                auth: !!document.getElementById('auth') && !document.getElementById('auth').hidden,
+                authText: ((document.getElementById('auth') || {}).innerText || '').slice(0, 300),
+                offline: !!document.querySelector('.pwa-off'), toasts: [...document.querySelectorAll('.sx-toast')].map((t) => t.innerText),
+                body: (document.body.innerText || '').slice(0, 300)})""")
+        except Exception as e:                                       # the page itself is gone or stuck: that is the answer too
+            seen = f"the page could not be read: {e}"
+        raise AssertionError(f"the app never started within {seconds} s; the page showed: {seen}") from None
+
+
 def wait_for(fn, seconds=45):        # returns as soon as fn() is true; the long limit is for the shared Windows CI machine (4 test files at once)
     end = time.time() + seconds
     while time.time() < end:

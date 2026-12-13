@@ -10,7 +10,7 @@ import code_sessions as CS
 import flags
 from tests.test_app_server import Base
 from tests.test_browser_check import find_browser
-from tests.test_code_sessions import wait_for
+from tests.test_code_sessions import app_started, wait_for
 
 
 class Counts(unittest.TestCase):
@@ -60,7 +60,7 @@ class Page(Base):
         ctx.route(lambda url: not url.startswith(f"http://127.0.0.1:{self.port}/"), lambda r: r.abort())    # only the test server: a web font that cannot load must not slow the page
         page = ctx.new_page()
         page.goto(f"http://127.0.0.1:{self.port}/")
-        wait_for(lambda: page.evaluate("typeof S !== 'undefined' && !!S.state"))
+        app_started(page)
         # the welcome tour must never cover a click: on a slow machine it opens after the page is ready, so stop it from opening at all (as ready() does)
         page.evaluate("S.tourChecked = true; openTour = () => {}; document.querySelectorAll('.tour').forEach((e) => e.remove()); openCode(); newSession()")
         wait_for(lambda: page.evaluate("C.view === 'session'"))

@@ -12,7 +12,7 @@ import chat_import
 import flags
 from tests.test_app_server import Base
 from tests.test_browser_check import find_browser
-from tests.test_code_sessions import wait_for
+from tests.test_code_sessions import app_started, wait_for
 
 CHATGPT = [{"title": "Trip plan", "current_node": "c", "mapping": {
     "a": {"parent": None, "message": {"author": {"role": "system"}, "content": {"parts": ["be nice"]}}},
@@ -126,7 +126,7 @@ class Page(Base):
                 errors = []
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(f"http://127.0.0.1:{self.port}/")
-                wait_for(lambda: page.evaluate("typeof S !== 'undefined' && !!S.state"))
+                app_started(page)
                 page.evaluate("document.querySelectorAll('.tour').forEach((e) => e.remove()); openSettings('data')")
                 page.wait_for_selector("text=Import chats")
                 with page.expect_file_chooser() as fc:
@@ -145,7 +145,7 @@ class Page(Base):
             try:
                 page = b.new_context(extra_http_headers={"Authorization": "Bearer " + self.state.owner_key()}).new_page()
                 page.goto(f"http://127.0.0.1:{self.port}/")
-                wait_for(lambda: page.evaluate("typeof S !== 'undefined' && !!S.state"))
+                app_started(page)
                 page.evaluate("document.querySelectorAll('.tour').forEach((e) => e.remove()); openSettings('data')")
                 page.wait_for_selector("text=Download my data")
                 self.assertEqual(page.locator("text=Import chats").count(), 0)

@@ -10,7 +10,7 @@ import browser_check
 import flags
 from tests.test_app_server import Base
 from tests.test_browser_check import find_browser
-from tests.test_code_sessions import wait_for
+from tests.test_code_sessions import app_started, wait_for
 
 EXE = b"MZ\x90\x00" + b"\x00" * 60 + b"PE\x00\x00" + b"x" * 200
 ELF = b"\x7fELF\x02\x01\x01" + b"\x00" * 100
@@ -93,7 +93,7 @@ class Page(Base):
                 errors = []
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(f"http://127.0.0.1:{self.port}/")
-                wait_for(lambda: page.evaluate("typeof S !== 'undefined' && !!S.state"))
+                app_started(page)
                 page.evaluate("document.querySelectorAll('.tour').forEach((e) => e.remove()); openCode(); newSession(); C.project = 'tips'")
                 wait_for(lambda: page.evaluate("C.view === 'session'"))
                 page.evaluate("[{kind: 'start', task: 'a tip calculator'}, {kind: 'end', finished: true, summary: 'Done.'}].forEach(cEvent)")

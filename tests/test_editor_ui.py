@@ -6,7 +6,7 @@ import unittest
 import browser_check
 from tests.test_app_server import Base, Client
 from tests.test_browser_check import find_browser
-from tests.test_code_sessions import open_to_everyone, wait_for
+from tests.test_code_sessions import app_started, open_to_everyone, wait_for
 
 
 def vryx_on(page):
@@ -46,7 +46,7 @@ def open_file(page, name):
 
 def ready(page):
     """The page has loaded and signed in (polled from Python: the page's own security rules block waiting on a script string)."""
-    wait_for(lambda: page.evaluate("typeof S !== 'undefined' && !!S.state"), 45)      # a busy Windows test machine took over 15 s now and then
+    app_started(page)      # a busy Windows test machine took over 15 s now and then
     page.evaluate("S.tourChecked = true; openTour = () => {}; document.querySelectorAll('.tour').forEach((e) => e.remove())")      # the welcome tour must never cover a click
 
 
