@@ -5,6 +5,7 @@ import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(
 import http.server
 import tempfile
 import threading
+import time
 import unittest
 
 import web_search
@@ -28,8 +29,8 @@ class Guard(unittest.TestCase):
         web_search.forget_recent()
         self.srv = http.server.HTTPServer(("127.0.0.1", 0), Secret)
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.addCleanup(self.srv.server_close)                   # clean-ups run last-first: stop the thread, THEN close its socket (CleanStop)
         self.addCleanup(self.srv.shutdown)
-        self.addCleanup(self.srv.server_close)
 
     def read(self, url):
         results = [{"title": "t", "url": url, "text": "short"}]
@@ -68,3 +69,28 @@ class Guard(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CleanStop(unittest.TestCase):
+    """The test page server must be stopped before its socket is closed. The other way round, its thread keeps waiting on a closed socket:
+    Windows (which waits with select()) raises there, and the thread's error at exit crashed the whole test file on the Windows CI job."""
+
+    def test_the_page_server_stops_without_an_error(self):
+        import selectors, socketserver
+        from unittest import mock
+        errors, close = [], socketserver.TCPServer.server_close
+
+        def close_then_wait(srv):                                     # Windows notices the closed socket at once; Linux only on its next look,
+            close(srv)                                                # after the 0.5 s poll: waiting that long makes Linux show the same thing
+            time.sleep(0.8)
+        with mock.patch.object(socketserver, "_ServerSelector", selectors.SelectSelector), \
+                mock.patch.object(socketserver.TCPServer, "server_close", close_then_wait), \
+                mock.patch.object(threading, "excepthook", lambda args: errors.append(args.exc_value)):
+            before = set(threading.enumerate())
+            case = Guard("test_a_file_on_disk_is_not_read")
+            case.setUp()
+            started = [t for t in threading.enumerate() if t not in before]
+            case.doCleanups()
+            for t in started:
+                t.join(5)
+        self.assertEqual(errors, [])
