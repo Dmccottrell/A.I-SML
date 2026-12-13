@@ -7,7 +7,7 @@ import unittest
 import browser_check
 from tests.test_app_server import Base
 from tests.test_browser_check import find_browser
-from tests.test_code_sessions import wait_for
+from tests.test_code_sessions import app_started, wait_for
 
 ARTS = {"memory", "eyes", "fast", "think", "deeper", "sense", "code", "logo"}
 
@@ -52,7 +52,7 @@ class TourUi(Base):
         b = p.chromium.launch(executable_path=find_browser())
         page = b.new_context(viewport={"width": 420, "height": 860}, extra_http_headers={"Authorization": "Bearer " + self.state.owner_key()}).new_page()
         page.goto(f"http://127.0.0.1:{self.port}/")
-        wait_for(lambda: page.evaluate("typeof S !== 'undefined' && !!S.state"))
+        app_started(page)
         page.evaluate("S.tourChecked = true; openTour = () => {}; document.querySelectorAll('.tour').forEach((e) => e.remove())")
         return b, page
 

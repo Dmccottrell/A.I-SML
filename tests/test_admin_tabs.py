@@ -5,7 +5,7 @@ import unittest
 import browser_check
 from tests.test_app_server import Base
 from tests.test_browser_check import find_browser
-from tests.test_code_sessions import wait_for
+from tests.test_code_sessions import app_started
 
 
 @unittest.skipUnless(browser_check.available() and find_browser(), "needs the playwright package and a Chromium, Edge or Chrome")
@@ -19,7 +19,7 @@ class AdminOnly(Base):
                 errs = []
                 page.on("pageerror", lambda e: errs.append(str(e)))
                 page.goto(f"http://127.0.0.1:{self.port}/")
-                wait_for(lambda: page.evaluate("typeof S !== 'undefined' && !!S.state"))
+                app_started(page)
                 page.evaluate("document.querySelectorAll('.tour').forEach((e) => e.remove()); openSettings()")
                 page.wait_for_selector(".sx-nav")
                 self.assertNotIn("OWNER", page.inner_text(".sx-nav"))

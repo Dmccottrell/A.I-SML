@@ -59,6 +59,21 @@ gate itself uses **no secret at all** (a pull request can edit the workflow, so 
 4. Retire the older workflows: delete `tests.yml`, `sandbox.yml`, and the `build`/`screens`/`release` jobs of `android.yml` and `windows-app.yml` (or the files), and remove the older
    required checks from the ruleset.
 
+### The code checkers (`.github/workflows/security.yml`)
+On every pull request and every push to `main`, one checker per language, ending in one check called **security: result**:
+- **Python:** Bandit reads the code for known mistakes (a HIGH-severity finding fails); pip-audit looks every package in `requirements.txt` up in the
+  public vulnerability databases (any known vulnerability fails). Safety was not used: it now needs an account key, and pip-audit is free.
+- **Website (JavaScript):** ESLint with `eslint-plugin-security`, on `web/**/*.js`; rules set to "error" fail (`.github/security/eslint.config.mjs`).
+  There is no `npm audit` because the website has no npm packages: it is plain scripts.
+- **Android (Kotlin):** detekt, likely-bug rules only (`.github/security/detekt.yml`). The 25 findings that already existed are accepted in
+  `detekt-baseline.xml`; any new one fails. The download is checked against its SHA-256.
+- **Mobile:** `tools/mobile_security_check.py` (release settings, WebView and certificate mistakes, keys in the code; Swift and `Info.plist` too
+  once `ios/` is merged). A binary scan of the built `.apk` / `.ipa` (for example MobSF) is a placeholder step, not set up yet.
+- Secrets are already checked by TruffleHog in the gate, so not twice.
+
+To make it block merges: add **security: result** to the required checks of `main` (Settings > Rules, or `github_hardening.py`), after one green run.
+Exceptions in the code are marked `# nosec <rule>` with the reason on the line above; a hash used only as a fingerprint says `usedforsecurity=False`.
+
 ## 2. Cryptographic protection
 
 ### 2.1 Signed commits (what stops someone injecting code under your name)

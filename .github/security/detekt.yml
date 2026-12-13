@@ -1,0 +1,23 @@
+# detekt (a checker for Kotlin) as used by .github/workflows/security.yml. It reads the Android app's code and reports likely bugs.
+# The findings that already existed when this was set up are listed in detekt-baseline.xml and accepted; any NEW finding fails the build.
+# Style rules are off: they are not security, and the Android build already has its own lint.
+build:
+  maxIssues: 0
+style:
+  active: false
+naming:
+  active: false
+comments:
+  active: false
+complexity:
+  active: false
+performance:
+  active: true
+potential-bugs:
+  active: true
+exceptions:
+  active: true
+coroutines:
+  active: true
+empty-blocks:
+  active: true

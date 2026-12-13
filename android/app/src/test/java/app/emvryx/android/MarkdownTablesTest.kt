@@ -43,4 +43,14 @@ class MarkdownTablesTest {
         // a single $ (money, not maths) must not be touched; "\$" is just a dollar sign written inside a Kotlin string
         assertEquals("It costs \$5 and \$10.", Markdown.math("It costs \$5 and \$10."))
     }
+
+    /** A long line of spaces under a line with a pipe must not freeze the screen (the table check once tried the spaces every possible way). */
+    @Test
+    fun aLongLineOfSpacesTakesNoTime() {
+        val text = "a | b\n" + " ".repeat(60_000) + "-x"
+        val t = System.nanoTime()
+        repeat(5) { Markdown.blocks(text) }
+        val ms = (System.nanoTime() - t) / 1_000_000
+        org.junit.Assert.assertTrue("took $ms ms", ms < 1500)
+    }
 }

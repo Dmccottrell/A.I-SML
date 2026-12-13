@@ -121,7 +121,7 @@ def convert(rows, fmt, source, licence, synthetic=False, limit=None, seed=1337, 
         if lesson is None:
             stats[why] = stats.get(why, 0) + 1
             continue
-        key = hashlib.sha1(json.dumps(lesson["messages"], sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+        key = hashlib.sha1(json.dumps(lesson["messages"], sort_keys=True, ensure_ascii=False).encode(), usedforsecurity=False).hexdigest()
         if key in seen:
             stats["duplicate"] = stats.get("duplicate", 0) + 1
             continue

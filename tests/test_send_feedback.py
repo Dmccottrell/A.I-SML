@@ -7,7 +7,7 @@ import browser_check
 import flags
 from tests.test_app_server import Base
 from tests.test_browser_check import find_browser
-from tests.test_code_sessions import wait_for
+from tests.test_code_sessions import app_started, wait_for
 
 
 class Flag(unittest.TestCase):
@@ -64,7 +64,7 @@ class Page(Base):
                 errors = []
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(f"http://127.0.0.1:{self.port}/")
-                wait_for(lambda: page.evaluate("typeof S !== 'undefined' && !!S.state"))
+                app_started(page)
                 page.evaluate("document.querySelectorAll('.tour').forEach((e) => e.remove()); openSettings('about')")
                 page.wait_for_selector("text=Send feedback")
                 page.evaluate("[...document.querySelectorAll('button.sbtn')].find((b) => b.textContent === 'Send feedback').click()")

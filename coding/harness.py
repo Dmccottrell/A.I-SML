@@ -262,6 +262,10 @@ def cut(text, limit):
     return f"{text[:head]}\n... [{len(text) - head - tail} characters cut] ...\n{text[-tail:]}"
 
 
+# The memory (address space) a command may use in the folder sandbox. A module-level number so a test can lower it to prove a language fits.
+SANDBOX_MEMORY = 2 * 1024**3
+
+
 def _limits():
     """Linux only: runs in the child process before the command starts.
 
@@ -269,7 +273,7 @@ def _limits():
     setrlimit(limit, (soft, hard)) makes the operating system stop the program if it goes over.
     """
     import resource
-    resource.setrlimit(resource.RLIMIT_AS, (2 * 1024**3, 2 * 1024**3))       # 2 GB of memory
+    resource.setrlimit(resource.RLIMIT_AS, (SANDBOX_MEMORY, SANDBOX_MEMORY))  # 2 GB of memory
     resource.setrlimit(resource.RLIMIT_CPU, (30, 30))                        # 30 s of CPU time
     resource.setrlimit(resource.RLIMIT_FSIZE, (50 * 1024**2, 50 * 1024**2))  # files up to 50 MB
 
@@ -290,7 +294,7 @@ def _limits_and_session():
     # setsid() makes this process the leader of a new "session"/process group, so the whole group can be stopped together later.
     os.setsid()
     import resource
-    resource.setrlimit(resource.RLIMIT_AS, (2 * 1024**3, 2 * 1024**3))
+    resource.setrlimit(resource.RLIMIT_AS, (SANDBOX_MEMORY, SANDBOX_MEMORY))
     resource.setrlimit(resource.RLIMIT_FSIZE, (50 * 1024**2, 50 * 1024**2))
 
 
@@ -722,10 +726,11 @@ class Sandbox:
 
     def _host(self, argv, shell=False):
         """A download on the Emvryx server itself (the registry only, with arguments checked above)."""
-        # On Windows npm is a .cmd file that needs the shell, so then the word list is joined into one command string.
+        # On Windows npm is a .cmd file that needs the shell, so then the word list is joined into one command string. That is safe because every
+        # word passed NPM_NAME first (no & | < > or spaces); the shell is never used anywhere else.
         try:
             r = subprocess.run(argv if not shell else subprocess.list2cmdline(argv), cwd=self.root, capture_output=True, text=True, encoding="utf-8",
-                               errors="replace", timeout=300, stdin=subprocess.DEVNULL, shell=shell)
+                               errors="replace", timeout=300, stdin=subprocess.DEVNULL, shell=shell)  # nosec B602
         except subprocess.TimeoutExpired:
             raise ToolError("the download took longer than 5 minutes and was stopped")
         except OSError as e:
@@ -815,9 +820,13 @@ class Sandbox:
             return argv, {"GOCACHE": os.path.join(cache, "go-build"), "GOPATH": os.path.join(cache, "go"), "GOMODCACHE": os.path.join(cache, "go", "mod"),
                           "GOTOOLCHAIN": "local", "GOFLAGS": "-mod=mod", "HOME": cache, "LOCALAPPDATA": cache, "USERPROFILE": cache}
         # Java: -Xmx caps the heap, the other -XX flags shrink the JVM's reserved areas; javac needs each flag passed with -J.
+        # The serial collector (one GC thread) and C1-only compiling start far fewer threads, and MALLOC_ARENA_MAX=2 stops the C library giving
+        # each busy thread its own 64 MB memory area. Without these javac needed 1.8 to 2 GB of the 2 GB limit, so a busy machine sometimes
+        # tipped it over; with them it fits in 1.3 GB (tests/test_sandbox_languages.py checks it under 1.5 GB).
         if program in ("java", "javac") and sys.platform.startswith("linux"):
-            flags = ["-Xmx512m", "-XX:CompressedClassSpaceSize=128m", "-XX:ReservedCodeCacheSize=64m", "-XX:MaxMetaspaceSize=256m", "-Xss1m"]
-            return [argv[0]] + (["-J" + f for f in flags] if program == "javac" else flags) + argv[1:], None
+            flags = ["-Xmx512m", "-XX:CompressedClassSpaceSize=128m", "-XX:ReservedCodeCacheSize=64m", "-XX:MaxMetaspaceSize=256m", "-Xss1m",
+                     "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1"]
+            return [argv[0]] + (["-J" + f for f in flags] if program == "javac" else flags) + argv[1:], {"MALLOC_ARENA_MAX": "2"}
         return argv, None
 
     def build_check(self):

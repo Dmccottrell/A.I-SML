@@ -15,7 +15,7 @@ import usage_limits as U
 import browser_check
 from tests.test_app_server import Base
 from tests.test_browser_check import find_browser
-from tests.test_code_sessions import wait_for
+from tests.test_code_sessions import app_started
 from tests.test_context_meter import make_tok
 
 TABLE = "| Name | Age | City | Job |\n|---|---|---|---|\n| Sam | 30 | Leeds | Nurse |"
@@ -230,7 +230,7 @@ class Formatting(Base):
             try:
                 page = b.new_context(extra_http_headers={"Authorization": "Bearer " + self.state.owner_key()}).new_page()
                 page.goto(f"http://127.0.0.1:{self.port}/")
-                wait_for(lambda: page.evaluate("typeof S !== 'undefined' && !!S.state"))
+                app_started(page)
                 return page.evaluate("t => { const d = document.createElement('div'); d.append(richText(t)); window.__ran = 0; return d.innerHTML; }", text), page.evaluate("window.__ran")
             finally:
                 b.close()
