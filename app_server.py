@@ -625,6 +625,9 @@ class Handler(RoutesGet, RoutesPost, RoutesCode, RoutesAccount, RoutesAdmin, Rou
 class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+    # How many new connections may wait while the server is busy. Python's default is 5, but a browser opening the app asks for about 20 files
+    # at once, and Windows refuses every connection past the queue: a script never arrived and the page stayed blank (tests/test_server_port.py).
+    request_queue_size = 128
 
     def server_bind(self):
         """Take the port. On Windows, SO_REUSEADDR (which allow_reuse_address sets) would let ANOTHER program bind the same port while Emvryx

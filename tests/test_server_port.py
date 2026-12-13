@@ -63,3 +63,28 @@ class Bind(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Queue(unittest.TestCase):
+    """A browser opening the app asks for about 20 files at once. While the server is busy (a loaded PC, a shared Windows test machine) the
+    connections wait in the listen queue. Python's default queue holds only 5, and Windows REFUSES the rest outright, so a script such as
+    core.js never arrived and the page stayed blank ("the app never started", tests/test_code_sessions.app_started). The queue must hold a
+    whole page's worth of connections."""
+
+    def test_a_burst_of_connections_waits_while_the_server_is_busy(self):
+        srv = app_server.make_server(app_server.AppState(data_dir=None), port=0, quiet=True)
+        port, socks, refused = srv.server_address[1], [], 0
+        try:
+            for _ in range(30):                                       # the server is not accepting yet, as when every thread is busy
+                s = socket.socket()
+                s.settimeout(2)
+                try:
+                    s.connect(("127.0.0.1", port))
+                except OSError:                                       # refused (Windows) or no answer (Linux drops it once the queue is full)
+                    refused += 1
+                socks.append(s)
+            self.assertEqual(refused, 0)
+        finally:
+            for s in socks:
+                s.close()
+            srv.server_close()
